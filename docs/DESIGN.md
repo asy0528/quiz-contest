@@ -44,7 +44,7 @@
 
 ### 1.3 강의 8.5.3.1목과 다르게 하는 점: 표 권한 회수(revoke)
 
-강의 8.5.3.1목은 RLS 정책이 막는지 확인하려고 「revoke를 하지 마」라고 했다. 이 앱은 그와 달리, 사용자가 직접 써서는 안 되는 표의 쓰기 권한을 `anon`과 `authenticated`에서 **회수한다**. 쓰기는 모두 DB 함수(4장)로만 하게 해, 점수, 시각, 역할 같은 값을 사용자가 보낸 값으로 정하지 못하게 하려는 것이다. 읽기는 표 권한과 RLS 정책으로 제한한다(3장).
+강의 8.5.3.1목은 RLS 정책이 막는지 확인하려고 「revoke를 하지 마」라고 했다. 이 앱은 그와 달리, 사용자가 직접 써서는 안 되는 표의 쓰기 권한을 `anon`과 `authenticated`에서 **회수한다**. 쓰기는 모두 DB 함수(5장)로만 하게 해, 점수, 시각, 역할 같은 값을 사용자가 보낸 값으로 정하지 못하게 하려는 것이다. 읽기는 표 권한과 RLS 정책으로 제한한다(3장).
 
 ### 1.4 환경 변수
 
@@ -161,7 +161,7 @@ qz_attempt_items 1 ─ 0..1 qz_responses
 
 ### 2.3 트리거(어떤 경로로 바꾸든 지켜야 할 불변 조건)
 
-DB 함수(4장)가 1차로 검사하지만, 함수에 실수가 있어도 지켜지도록 아래 규칙은 트리거로도 둔다.
+DB 함수(5장)가 1차로 검사하지만, 함수에 실수가 있어도 지켜지도록 아래 규칙은 트리거로도 둔다.
 
 | 트리거 | 표, 시점 | 하는 일 | 규칙 |
 |---|---|---|---|
@@ -197,10 +197,13 @@ DB 함수(4장)가 1차로 검사하지만, 함수에 실수가 있어도 지켜
 | `qz_profiles` | 권한 없음 | 자기 행만(`user_id = auth.uid()`) | 자기 행만(`user_id = auth.uid()`) |
 | `qz_contests` | 열 권한 `id, title, starts_at, ends_at`, 정책 모든 행(`true`) | 모든 열, 모든 행 | 모든 열, 모든 행 |
 | `qz_contest_sources` | 권한 없음 | 권한 없음(함수 `qz_get_source`로만 읽음) | 권한 없음 |
-| `qz_questions` | 권한 없음 | 열 권한 `id, contest_id, body, choices, approved, origin, created_at`. 정책: 자기 대회의 문항(`exists qz_contests where setter_id = auth.uid()`) | 같은 열 권한. 정책: 승인된 문항이고 자기가 그 대회에 응시를 시작한 경우(`approved and exists qz_attempts where player_id = auth.uid()`) |
+| `qz_questions` | 권한 없음 | 열 권한 `id, contest_id, body, choices, approved, origin, created_at`. 정책: 자기 대회의 문항(`exists (select 1 from qz_contests c where c.id = qz_questions.contest_id and c.setter_id = auth.uid())`) | 같은 열 권한. 정책: 승인된 문항이고 자기가 그 대회에 응시를 시작한 경우(`approved and exists (select 1 from qz_attempts a where a.contest_id = qz_questions.contest_id and a.player_id = auth.uid())`) |
 | `qz_attempts` | 권한 없음 | 권한 있으나 정책상 0행(응시 목록은 함수 `qz_attempt_list`로) | 자기 응시만(`player_id = auth.uid()`) |
-| `qz_attempt_items` | 권한 없음 | 0행 | 자기 응시의 행만 |
-| `qz_responses` | 권한 없음 | 0행 | 자기 응시의 행만 |
+| `qz_attempt_items` | 권한 없음 | 0행 | 자기 응시의 행만(`exists (select 1 from qz_attempts a where a.id = qz_attempt_items.attempt_id and a.player_id = auth.uid())`) |
+| `qz_responses` | 권한 없음 | 0행 | 자기 응시의 행만(`exists (select 1 from qz_attempts a where a.id = qz_responses.attempt_id and a.player_id = auth.uid())`) |
+
+- 다른 표를 참조하는 정책(`exists`)은 반드시 바깥 행과 잇는 조건(`c.id = qz_questions.contest_id`, `a.contest_id = qz_questions.contest_id`, `a.id = ….attempt_id`)과 사용자 조건(`auth.uid()`)을 함께 둔다. 잇는 조건이 빠지면 「어느 대회든 하나라도 해당하면 모든 행을 허용」하는 정책이 된다.
+- 표에 「0행」으로 적은 칸은 그 역할을 위한 정책을 두지 않는다는 뜻이다. 응시자 정책의 `player_id = auth.uid()` 조건 때문에 출제자에게는 맞는 행이 없다.
 
 ### 3.2 쓰기(insert, update, delete)
 
@@ -215,7 +218,7 @@ Postgres는 새 함수의 실행 권한을 기본으로 `public`에 준다. 그�
 | 함수 | 외부인(`anon`) | 로그인한 사용자(`authenticated`) |
 |---|---|---|
 | `qz_leaderboard` | 실행 가능 | 실행 가능 |
-| 그 밖의 함수(4장) | 실행 불가 | 실행 가능(함수 안에서 역할과 주인을 검사함) |
+| 그 밖의 함수(5장) | 실행 불가 | 실행 가능(함수 안에서 역할과 주인을 검사함) |
 | 트리거와 승인 검사용 내부 함수 | 실행 불가 | 실행 불가 |
 
 ## 4. 정답 열(`correct_choice`)을 지키는 방법
@@ -279,6 +282,9 @@ Postgres는 새 함수의 실행 권한을 기본으로 `public`에 준다. 그�
 - 문항 양식 하나에 본문, 선택지, 정답, 판단 기준, 근거 문장, 근거의 출처를 모두 둔다(공고 2.6.10항).
 - 금지된 동작의 표시(R-47)는 단추를 그대로 두고, 누르면 서버와 DB가 검사해 `result`에 「막힘: 까닭」을 보여 주는 방식으로 통일한다. 예를 들어 시작 전의 `start-attempt`를 누르면 「막힘: 아직 시작 전입니다.」가 나온다. 서버나 DB가 실제로 막는지가 화면에 그대로 드러나게 하려는 것이다.
   - 예외: `question-approve`는 승인한 문항에 두지 않는다(공고 2.6.5항). `start-attempt`는 이미 응시가 있으면 두지 않고 이어 풀기 링크로 바꾼다(공고 2.6.6항).
+- `submit-answers`를 누르면 응시 화면에 머물면서 `result`에 「제출」 또는 「지각」으로 시작하는 결과를 보여 준다. 바로 다른 화면으로 이동하지 않는다.
+- 정답 공개 시각 전에는 `my-answer-row` 안에 「정답」, 「오답」, 「맞음」, 「틀림」, ✓ 같은 글자를 두지 않는다. 표 제목이나 라벨로도 두지 않는다(공고 2.6.7항).
+- 초안마다 본문과 `question-approve`를 한 묶음(한 요소) 안에 둔다. 채점 프로그램은 「그 본문이 보이는 초안의 `question-approve`」를 누르기 때문이다(공고 2.6.10항).
 
 ### 6.2 사용 순서
 
@@ -385,6 +391,7 @@ Postgres는 새 함수의 실행 권한을 기본으로 `public`에 준다. 그�
 | 함수의 실행 권한이 기본으로 `public`에 열림 | 함수마다 실행 권한을 회수하고 다시 줌(3.3절) |
 | `security definer` 함수는 RLS를 거치지 않음 | 함수마다 검사 순서를 5장 표로 고정하고, 트리거로 불변 조건을 한 번 더 막음(2.3절) |
 | 이메일 가입이 열려 있으면 누구나 계정을 만들 수 있음 | 가입 화면을 만들지 않고 이메일 확인을 켠 채로 둠(7.4절) |
+| (알려진 한계) 화면 이탈 횟수는 브라우저가 보내므로, 응시자가 보내지 않으면 막을 수 없음 | 서버는 늘리기만 받음(`qz_record_leave`). 줄이거나 되돌리는 요청은 받지 않음(S-17) |
 
 ## 9. 검증할 것(구현 뒤)
 
