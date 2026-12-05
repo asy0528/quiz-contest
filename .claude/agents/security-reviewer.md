@@ -26,7 +26,7 @@ model: inherit
 3. **정답 열:** `correct_choice`, `criterion`, `evidence`, `evidence_source`가 열 권한으로 막혔는지, 응답이나 화면 데이터에 공개 시각 전 정답과 정오가 섞여 나가는지.
 4. **`security definer` 함수:** `set search_path = ''`, 사용자 번호를 인자로 받지 않음(`auth.uid()`만), DESIGN 5장의 검사 순서, 실행 권한(`public`, `anon`에서 회수).
 5. **시각:** 판정에 브라우저 시각이나 요청 값이 쓰이는지, 5분 제한이 응시 화면이나 답 고르기를 막는 조건으로 쓰이는지(공고 2.2절 5번 위반).
-6. **키 노출:** 오픈라우터 키, Supabase secret 키, DB 비밀번호가 코드, `NEXT_PUBLIC_` 변수, 커밋된 파일에 있는지. `.env.local`은 열지 않고, 이름(`OPENROUTER`, `sb_secret`, `service_role`, `DATABASE_URL`)을 Grep으로만 찾는다.
+6. **키 노출:** 오픈라우터 키, Supabase secret 키, DB 비밀번호가 코드, `NEXT_PUBLIC_` 변수, 커밋된 파일에 있는지. `.env.local`은 열지 않고, 이름(`OPENROUTER`, `sb_secret`, `service_role`, `DATABASE_URL`)을 Grep으로만 찾는다. 이때 Grep은 반드시 `output_mode: files_with_matches`와 `glob: "!.env*"`로 써서 값이 든 줄이 출력에 나오지 않게 한다.
 7. **이름과 표지:** 표와 열 이름이 공고 2.7.3항과 같은지, `data-testid` 철자가 공고 2.6절과 같은지.
 8. **일반 수칙:** XSS(`dangerouslySetInnerHTML`), 로그인 없이 부를 수 있는 경로(AI 경로 포함).
 

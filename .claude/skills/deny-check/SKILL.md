@@ -20,7 +20,7 @@ Supabase MCP는 관리자 권한이라 RLS를 거치지 않는다. 그래서 「
 
 1. **대상 정하기:** `git diff main...HEAD --stat`과 바뀐 SQL을 읽어, 이번 단계에서 새로 생기거나 바뀐 표, 정책, 함수를 적는다. `docs/TEST-PLAN.md` 1.2절에서 관련된 공격 번호(S-xx)를 고른다.
 2. **준비 코드:** 창마다 먼저 한 번 실행하는 코드를 만든다.
-   - 이 앱은 `@supabase/ssr`로 로그인 세션을 **쿠키**에 둔다. 그래서 강의 8장처럼 `createClient`를 쓰면 그 창의 로그인 상태가 잡히지 않을 수 있다. `@supabase/ssr`의 `createBrowserClient`를 CDN(`https://cdn.jsdelivr.net/npm/@supabase/ssr@<버전>/+esm`)에서 불러 `window.sb`로 만든다. 버전은 `package.json`의 `@supabase/ssr` 버전과 맞춘다.
+   - 이 앱은 `@supabase/ssr`로 로그인 세션을 **쿠키**에 둔다. 그래서 강의 8장처럼 `createClient`를 쓰면 그 창의 로그인 상태가 잡히지 않을 수 있다. `@supabase/ssr`의 `createBrowserClient`를 CDN(`https://cdn.jsdelivr.net/npm/@supabase/ssr@<버전>/+esm`)에서 불러 `window.sb`로 만든다. 버전은 `package.json`의 `@supabase/ssr` 버전과 맞춰 반드시 고정하고, `@latest`나 버전 없는 주소를 쓰지 않는다. 로그인한 창에서 외부 스크립트를 실행하는 것이기 때문이다.
    - 준비 코드는 `sb.auth.getUser()`로 로그인한 사용자 번호를 찍는다(외부인 창이면 「로그인 안 됨」). 사람은 이 줄을 보고 창의 상태가 맞는지 확인한 뒤 다음 코드로 넘어간다.
    - 새로 고치거나 창을 바꾸면 준비 코드를 다시 실행해야 한다고 적는다.
 3. **요청 코드:** 공격 번호마다 코드 하나를 만든다.

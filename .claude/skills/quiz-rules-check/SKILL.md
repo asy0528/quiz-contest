@@ -18,6 +18,7 @@ description: 퀴즈 대회 앱에서 바꾼 코드나 SQL을 공고 2장 규칙,
 
 ## 절차
 
+0. **마감 확인:** 한국 시각을 확인한다. PowerShell에서는 `[TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'Korea Standard Time').ToString('yyyy-MM-dd HH:mm')`, Git Bash에서는 `TZ=KST-9 date "+%Y-%m-%d %H:%M"`을 쓴다. 2026-12-14 23:59 KST가 지났거나 시각을 확인하지 못하면 검토 결과만 보여 주고 아무것도 고치지 않는다(CLAUDE.md 「마감 뒤 주의」).
 1. **바뀐 곳 찾기:** `git status`, `git diff main...HEAD --stat`, `git diff`로 이번 단계에서 바뀐 파일을 모은다.
 2. **규칙 고르기:** 바뀐 파일과 관련된 PRD 4장 규칙(R-xx)과 5장 공격(S-xx), DESIGN 3장과 5장의 해당 행을 고른다.
 3. **검토:** 아래를 하나씩 본다.
@@ -28,11 +29,11 @@ description: 퀴즈 대회 앱에서 바꾼 코드나 SQL을 공고 2장 규칙,
    - 시각 판정이 DB의 `now()`인가, 시각 칸을 KST로 해석하는가, 5분 제한을 응시 화면이나 답 고르기를 막는 조건으로 쓰지 않는가
    - `data-testid` 철자와 위치가 공고 2.6절과 같은가(초안 카드, 응시 화면의 요소 중첩, 첫 화면 목록 포함)
    - `result`의 첫 낱말이 「제출」, 「지각」, 「막힘」, 「실패」인가
-   - 키 이름(`OPENROUTER`, `sb_secret`, `service_role`, `DATABASE_URL`)이 브라우저 코드나 커밋된 파일에 없는가
+   - 키 이름(`OPENROUTER`, `sb_secret`, `service_role`, `DATABASE_URL`)이 브라우저 코드나 커밋된 파일에 없는가. Grep은 `output_mode: files_with_matches`와 `glob: "!.env*"`로 써서 값이 든 줄이 출력에 나오지 않게 한다.
 4. **보고:** 아래 표로 먼저 보여 준다. 고치기 전에 멈춘다.
 
    | 번호 | 위치(파일:줄) | 문제 | 규칙(공고 절, R-xx, S-xx) | 근거 | 고칠 방법 |
 
 5. **고치기 전 커밋:** 문제가 클로드가 만든 코드에 있으면, 고치기 전에 지금 상태를 커밋하자고 제안하고 사람의 답을 기다린다. 고치기 전 판이 커밋으로 남아야 보고서의 증거가 된다(공고 1.2절 2번, 3.3절 5번). 사람에게 잘못된 보고가 보이는 대화 화면을 캡처하라고 알린다.
-6. **고치기:** 사람이 승인하면 이 대화에서 고친다.
+6. **고치기:** 사람이 승인하면 이 대화에서 고친다. RLS, 표 권한, DB 함수, 트리거 같은 DB 정의는 `supabase/migrations/`의 SQL 파일로만 고치고, Supabase에 적용하는 일은 사람이 승인 창의 SQL을 읽고 승인한 뒤에만 한다.
 7. **고친 뒤 확인:** 고친 항목마다 다시 확인한 명령과 출력 원문을 보이고, 브라우저 콘솔에서 사람이 확인해야 할 항목은 `deny-check` 스킬로 넘긴다.

@@ -67,8 +67,8 @@ docs/PLAN.md의 N단계를 구현해 줘.
 | 서브에이전트 | `.claude/agents/backend-developer.md` | DB 마이그레이션 SQL, DB 함수, 서버 액션, API 경로 |
 | 서브에이전트 | `.claude/agents/frontend-developer.md` | 화면, `data-testid`, 접근성 |
 | 서브에이전트 | `.claude/agents/ai-integration-specialist.md` | OpenRouter 호출, 모델 대체, 응답 형식 검사 |
-| 서브에이전트 | `.claude/agents/qa-engineer.md` | Playwright MCP로 배포 앱 시험, 버그 보고(파일로 저장) |
-| 서브에이전트(리뷰어) | `.claude/agents/security-reviewer.md` | 읽기 전용(Read, Grep, Glob). 공고 2장 규칙, DESIGN 3장의 정책 조건식, `security definer` 함수의 검사, 키 노출을 검토해 보고서 파일로 남김(공고 1.2절의 리뷰어 에이전트) |
+| 서브에이전트 | `.claude/agents/qa-engineer.md` | Playwright MCP로 배포 앱 시험, 버그 보고(파일로 저장). 도구는 Read, Grep, Glob, Write이고 Playwright MCP 도구는 6단계에서 더함 |
+| 서브에이전트(리뷰어) | `.claude/agents/security-reviewer.md` | 읽기 전용(Read, Grep, Glob). 공고 2장 규칙, DESIGN 3장의 정책 조건식, `security definer` 함수의 검사, 키 노출을 검토해 보고서 본문을 돌려줌. 파일을 만들지 못하므로 부른 대화가 본문을 고치지 않고 `docs/reviews/`에 저장함(공고 1.2절의 리뷰어 에이전트) |
 | 스킬 | `.claude/skills/quiz-rules-check/SKILL.md` | 바꾼 코드나 SQL을 PRD 4장 규칙과 DESIGN 3장, 5장에 비추어 검토하고, 지금 대화에서 바로 고침 |
 | 스킬 | `.claude/skills/deny-check/SKILL.md` | 단계에서 새로 생긴 표와 함수에 대해, 사람이 브라우저 콘솔에서 공개 키로 실행할 거절 확인 코드와 정상 결과를 만들어 줌(8장 8.5.3.2목의 절차) |
 | 커스텀 명령어 | `.claude/commands/stage-merge.md` | 사람이 승인한 뒤, 지금 단계 브랜치를 `--no-ff`로 `main`에 병합하고 푸시함. 병합 전 `git status`와 `git log --oneline -5`를 보여 줌 |
@@ -83,7 +83,7 @@ docs/PLAN.md의 N단계를 구현해 줘.
 **끝 확인**
 - `ls .claude/agents .claude/skills .claude/commands` 출력에 위 파일이 모두 있음
 - 새 세션에서 `/stage-merge`가 명령 목록에 보임
-- `security-reviewer`에게 `docs/DESIGN.md` 3장만 검토시켜 보고서 파일이 생기는지 봄(코드가 없으므로 문서 검토로 시험함)
+- `security-reviewer`에게 문서나 설정 파일을 검토시켜 보고서 본문을 받고, 부른 대화가 그 본문을 그대로 `docs/reviews/`에 저장하는지 봄(코드가 없으므로 문서 검토로 시험함)
 
 **내가 직접 확인할 항목**
 - 각 에이전트 파일 맨 위의 이름, 설명, 도구, 모델
@@ -202,6 +202,9 @@ docs/PLAN.md의 N단계를 구현해 줘.
 
 ### 6단계: 통합 시험과 허점 점검(`stage-6-qa`)
 
+**먼저 할 일**
+- `qa-engineer`의 도구는 0단계에서 Read, Grep, Glob, Write로만 정했다. 이 단계를 시작할 때 Playwright MCP를 연결한 뒤 실제 도구 이름을 확인해(`/mcp` 또는 도구 목록) `.claude/agents/qa-engineer.md`의 `tools`에 더한다. Supabase MCP와 Bash는 더하지 않는다(리뷰 `docs/reviews/2026-12-05-stage-0-tools.md` 지적 1).
+
 **만들 것**
 - `docs/TEST-PLAN.md` 1장의 R, S 항목 전체 실행 결과(`docs/test-results/`에 날짜별 파일)
 - 발견한 문제의 수정(각각 `fix-…` 브랜치 또는 이 단계 브랜치 안의 별도 커밋. 고치기 전 판을 먼저 커밋함)
@@ -237,7 +240,7 @@ docs/PLAN.md의 N단계를 구현해 줘.
 |---|---|---|---|
 | 1 | 보고서 PDF를 확정하고 `report/1953_보고서.pdf`로 저장소에 넣어 커밋. 저장소는 공개되므로 파일 이름과 표지에 학번 끝 4자리만 씀(공고 4.1절 5번). e-class에 내는 파일 이름은 `학번_보고서.pdf` 그대로 둠 | **[직접]** 작성, 클로드 커밋 | 표지에 학번 끝 4자리와 이름 |
 | 2 | 남은 변경을 모두 커밋 | 클로드 | `git status`에 변경 없음 |
-| 3 | `git tag final` | 클로드 | `git tag` 출력 |
+| 3 | `git tag final`. 클로드는 `.claude/settings.json`의 거부 규칙으로 `git tag`를 쓸 수 없으므로, 사람이 터미널에서 직접 단다 | **[직접]** 터미널 | `git tag` 출력 |
 | 4 | `git push origin main --tags` | 클로드 | 깃허브에 `final` 태그 |
 | 5 | Vercel Production이 마지막 커밋으로 Ready이고, 화면의 `build-sha`가 그 커밋인지 | **[직접]** | 배포 주소 화면 |
 | 6 | `git clone . ../제출용` 뒤 `tar -a -c -f ..\학번_저장소.zip -C ..\제출용 .` | 클로드(「`.git` 폴더까지 넣어 줘」) | `tar -tf ..\학번_저장소.zip \| Select-String '.git/HEAD'`가 1줄 |
