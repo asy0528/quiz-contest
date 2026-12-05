@@ -2,7 +2,7 @@
 
 # 설계: 공정한 온라인 퀴즈 대회 웹 앱
 
-- 근거 문서: `docs/PRD.md`(이하 「PRD」), `docs/기말 과제 공고 261126.md`(이하 「공고」)
+- 근거 문서: `docs/PRD.md`(이하 「PRD」), `docs/기말 과제 공고 261204.pdf`(12/4 보완 공고, 이하 「공고」). 옛 공고(`docs/기말 과제 공고 261126.md`)는 이력으로 남겨 둔다.
 - 참고한 강의 노트: `../lecture-notes`의 5장, 7장, 8장(저장소 밖, 커밋하지 않음)
 - 이 문서와 공고가 다르면 공고가 우선하고, PRD와 다르면 PRD를 먼저 고친 뒤 이 문서를 맞춘다.
 
@@ -180,7 +180,7 @@ DB 함수(5장)가 1차로 검사하지만, 함수에 실수가 있어도 지켜
 | 최상급 표현이면 판단 기준이 있음 | 본문과 선택지 4개를 이은 글이 `가장|최초|최고|제일|최대|최소`를 포함하면 `btrim(criterion) <> ''` | D-03, D-04 |
 | 선택지 4개가 서로 다름 | `lower(btrim(c))`로 바꾼 4개가 모두 비어 있지 않고 서로 다름 | D-05 |
 
-- 자료가 비어 있으면 첫 조건에서 승인이 막힌다. 채점 프로그램이 자료를 채우는지는 교수에게 질문 중이다(D-01).
+- 자료가 비어 있으면 첫 조건에서 승인이 막힌다. 채점 프로그램은 문항을 넣기 전에 자료를 `source-text`에 넣으므로 채점에서 자료가 비는 경우는 없다(공고 2.6.10항, 12/4 보완, D-01).
 - 자료를 고치면(`qz_save_source`), 그 대회의 승인 문항 가운데 근거 문장이 새 자료에 없는 문항은 승인을 취소한다. 시작 전에만 고칠 수 있으므로 R-17과 어긋나지 않는다.
 
 ## 3. 표 권한과 RLS 정책
@@ -246,7 +246,7 @@ Postgres는 새 함수의 실행 권한을 기본으로 `public`에 준다. 그�
 | 역할과 이름 정하기 | `qz_create_profile(role, display_name)` | 로그인함, 아직 프로필 없음, `role`이 둘 중 하나, 이름 규칙. `user_id = auth.uid()`로 넣음 | 첫 로그인 뒤 프로필이 없으면 `/onboarding`으로 보냄(D-08) |
 | 대회 만들기 | `qz_create_contest(title, starts_at, ends_at)` | 역할이 `setter`, `starts_at > now() - interval '1 minute'`(D-09), 길이 6분~24시간. `setter_id = auth.uid()` | 시각 칸을 KST로 해석해 `timestamptz`로 넘김(7.1절) |
 | 자료 저장 | `qz_save_source(contest_id, text)` | 그 대회의 주인, 시작 전. 승인 문항의 근거를 다시 검사함(2.4절) | |
-| 문항 저장(초안) | `qz_save_question(contest_id, question_id, body, choices, correct, criterion, evidence, evidence_source, origin)` | 주인, 시작 전, 형식(선택지 4개, 정답 1~4). 새 문항이나 고친 문항은 `approved = false` | 손으로 넣는 양식과 AI 초안이 같은 함수를 씀 |
+| 문항 저장(초안) | `qz_save_question(contest_id, question_id, body, choices, correct, criterion, evidence, evidence_source, origin)` | 주인, 시작 전, 형식(선택지 4개, 정답 1~4). 새 문항이나 고친 문항은 `approved = false` | 손으로 넣는 양식과 AI 초안이 같은 함수를 씀. 양식의 `question-save`는 `source-text` 칸의 값도 함께 받아, 저장된 자료와 다르면 먼저 `qz_save_source`를 부른 뒤 문항을 저장함(D-01 안전장치) |
 | 승인 | `qz_approve_question(question_id)` | 주인, 시작 전, 초안임. `approved = true`로 바꾸면 트리거가 승인 조건(2.4절)을 검사함 | 거부되면 「막힘: 까닭」 |
 | 출제자용 읽기 | `qz_setter_questions(contest_id)`, `qz_get_source(contest_id)`, `qz_attempt_list(contest_id)` | 주인 | `qz_attempt_list`는 이름, 상태(응시 중, 제출, 지각), `leave_count`를 돌려줌 |
 | 응시 시작 | `qz_start_attempt(contest_id)` | 역할이 `player`(D-07), `starts_at <= now() < ends_at`, 승인 문항 수 5~20(D-06), 이 대회에 응시한 적 없음(유일 제약으로도 막음). `started_at = now()`. 문항 순서와 선택지 순서를 섞어 `qz_attempt_items`에 저장함(D-15) | 이미 응시가 있으면 새로 만들지 않고 이어 풀기 화면으로 보냄(R-20) |
@@ -276,7 +276,7 @@ Postgres는 새 함수의 실행 권한을 기본으로 `public`에 준다. 그�
 | `/contests/[id]` | 대회 화면: 이름, 시작 시각, 종료 시각(KST), 순위표 | 모두 | `leaderboard-row`, `rank`, `name`, `score`, `elapsed`, `result` |
 | | 위 화면의 응시자 영역 | 응시자 | `start-attempt`(응시가 없을 때), 이어 풀기 링크(표지 없음), `my-answers`, `my-score`, `my-answer-row`, `my-choice`, `correct-choice`(공개 시각 뒤) |
 | | 위 화면의 출제자 영역(그 대회의 주인) | 출제자 | `source-text`, `source-save`, `ai-draft`, `question-body`, `question-choice-1`~`question-choice-4`, `question-correct`, `question-criterion`, `question-evidence`, `question-evidence-source`, `question-save`, `question-approve`(초안마다), 응시 목록의 `leave-count`(응시마다) |
-| `/contests/[id]/attempt` | 응시 화면 | 응시자 | `attempt-question`(보이는 순서대로), `answer-choice`(문항마다 4개), `submit-answers`, `result` |
+| `/contests/[id]/attempt` | 응시 화면 | 응시자 | `attempt-question`(보이는 순서대로, 문항 전체를 한 화면에), `answer-choice`(문항마다 4개, 그 문항의 `attempt-question` 요소 안), `submit-answers`, `result` |
 
 - 순위표, 내 답안, 응시 목록을 모두 대회 화면 안에 둔다. 그래서 `leaderboard-link`, `my-answers-link`, 「응시 목록」 링크는 두지 않는다(공고 2.6.1항, 2.6.7항, 2.6.8항에서 「화면에 없으면」 두는 표지).
 - 문항 양식 하나에 본문, 선택지, 정답, 판단 기준, 근거 문장, 근거의 출처를 모두 둔다(공고 2.6.10항).
@@ -285,6 +285,12 @@ Postgres는 새 함수의 실행 권한을 기본으로 `public`에 준다. 그�
 - `submit-answers`를 누르면 응시 화면에 머물면서 `result`에 「제출」 또는 「지각」으로 시작하는 결과를 보여 준다. 바로 다른 화면으로 이동하지 않는다.
 - 정답 공개 시각 전에는 `my-answer-row` 안에 「정답」, 「오답」, 「맞음」, 「틀림」, ✓ 같은 글자를 두지 않는다. 표 제목이나 라벨로도 두지 않는다(공고 2.6.7항).
 - 초안마다 본문과 `question-approve`를 한 묶음(한 요소) 안에 둔다. 채점 프로그램은 「그 본문이 보이는 초안의 `question-approve`」를 누르기 때문이다(공고 2.6.10항).
+  - 초안 카드(표라면 행) 하나에는 그 초안의 본문만 둔다. 다른 초안의 본문을 같은 카드에 두지 않는다.
+  - 카드의 본문은 글자로만 보여 주고, 카드 안에 입력 칸을 두지 않는다. 입력 칸의 값으로만 두면 채점 프로그램이 본문을 찾지 못한다.
+  - 초안을 고칠 때는 카드의 「고치기」(표지 없음)로 그 초안의 값을 위쪽 문항 양식에 불러와 고친 뒤 `question-save`로 다시 저장한다.
+- 출제자 영역의 `source-text` 칸은 `qz_get_source`로 읽은 저장된 자료로 채워 보여 준다. 그래서 `question-save` 때 칸의 값이 저장된 자료와 다른 것은 출제자가 칸을 고쳤을 때뿐이다(D-01 안전장치, 5장). 자료를 다시 저장하면 `qz_save_source`의 재검사(2.4절)가 그대로 적용된다.
+- 첫 화면의 대회 목록은 `qz_contests`의 모든 행을 상태(시작 전, 진행 중, 끝남)로 거르지 않고 보여 준다. 쪽 나누기, 「더 보기」 단추, 개수 제한(`limit`)을 두지 않는다. 대회가 50개 있어도 한 화면에 모두 보여야 한다(공고 2.6.1항).
+- 응시 화면은 그 응시의 문항 전체를 한 화면에 보여 주고, 「다음」 단추로 나누지 않는다. 각 `answer-choice`는 그 문항의 `attempt-question` 요소 안에 둔다(공고 2.6.6항).
 
 ### 6.2 사용 순서
 
@@ -292,7 +298,7 @@ Postgres는 새 함수의 실행 권한을 기본으로 `public`에 준다. 그�
 1. `/login`에서 로그인한다. 처음이면 `/onboarding`에서 「출제자」와 표시 이름을 정한다.
 2. 첫 화면의 `contest-new`를 눌러 대회 이름, 시작 시각, 종료 시각을 넣고 저장한다.
 3. 대회 화면에서 자료를 붙여 넣고 저장한 뒤, AI 초안을 만들거나 양식에 문항을 직접 넣어 저장한다.
-4. 초안마다 승인한다(5~20개). 승인이 막히면 `result`의 까닭대로 고쳐 다시 저장한다.
+4. 초안마다 승인한다(5~20개). 승인이 막히면 그 초안을 위쪽 문항 양식에 불러와 `result`의 까닭대로 고쳐 다시 저장한다.
 5. 시작 시각 뒤에는 대회 화면의 응시 목록에서 응시마다 화면 이탈 횟수를 보고, 순위표를 본다.
 
 **응시자**
@@ -316,7 +322,7 @@ Postgres는 새 함수의 실행 권한을 기본으로 `public`에 준다. 그�
 | 저장 | `timestamptz`(UTC로 저장되고 시간대를 가짐) |
 | 화면 표시 | 서버에서 `Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul' })`로 한국 시각을 표시한다. Vercel 서버의 시간대(보통 UTC)에 기대지 않는다 |
 | 남은 시간 표시 | 응시 화면이 서버에서 `started_at`, 마감 시각(`started_at + 5분`), 서버 현재 시각을 받아 브라우저 시계와의 차이를 보정해 보여 준다. 표시용일 뿐 판정에 쓰지 않는다 |
-| 마감 뒤의 제출 | 자동으로 제출하지 않는다. 5분이 지나면 「시간이 지났습니다. 지금 제출하면 지각으로 처리됩니다.」를 보여 주고, 제출하면 「지각」으로 기록한다(R-23) |
+| 마감 뒤의 제출 | 자동으로 제출하지 않는다. 5분이 지나면 「시간이 지났습니다. 지금 제출하면 지각으로 처리됩니다.」를 보여 주고, 제출하면 「지각」으로 기록한다(R-23). 5분이 지난 뒤 응시 화면에 다시 들어와도 문항과 선택지를 숨기지 않고, 답 고르기(`qz_save_response`)와 제출도 막지 않는다. 그래서 응시 화면, 문항 RLS(3.1절), `qz_save_response`, `qz_submit_attempt`는 「5분 안」을 거부 조건으로 쓰지 않고(`qz_submit_attempt`는 지각 판정에만 씀), 대회 화면의 이어 풀기 링크도 제출 전이면 계속 보여 준다(종료 시각이 지난 뒤도 같음). 채점 프로그램은 응시 시작 뒤 300초가 지나고 15초쯤 뒤에 다시 들어와 답을 고르고 제출한다(공고 2.2절 5번) |
 
 ### 7.2 화면 이탈 기록(D-14 결정: B)
 
@@ -401,4 +407,4 @@ Postgres는 새 함수의 실행 권한을 기본으로 `public`에 준다. 그�
   - 시각 칸에 `2026-12-15T09:00`을 넣으면 한국 시각 09:00으로 저장되는지
   - AI 초안 경로가 실행 시간 제한에 걸리지 않는지
   - 깃허브 로그인 뒤 배포 주소로 돌아오는지
-- **`db/schema.sql`:** 마감 전에 Supabase MCP로 현재 표, 제약, 정책, 함수, 트리거를 SQL로 내보내 넣는다(R-84).
+- **`db/schema.sql`:** 마감 전에 Supabase MCP로 현재 표, 제약, 정책, 함수, 트리거를 SQL로 내보내 넣는다(R-84). `db/schema.sql`과 `supabase/migrations/`는 앱 코드이므로 12/14 마감 전에 확정한다. 마감 뒤에 고치면 앱 점수가 -11점이 된다(공고 3.2절 1번, 12/4 보완).

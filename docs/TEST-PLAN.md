@@ -2,7 +2,7 @@
 
 # 시험 계획: 공정한 온라인 퀴즈 대회 웹 앱
 
-- 근거: 공고(`docs/기말 과제 공고 261126.md`), `docs/PRD.md`, `docs/DESIGN.md`, `docs/PLAN.md`, 강의 노트(`../lecture-notes`)
+- 근거: 공고(`docs/기말 과제 공고 261204.pdf`, 12/4 보완 공고. 옛 공고 `docs/기말 과제 공고 261126.md`는 이력으로 남겨 둠), `docs/PRD.md`, `docs/DESIGN.md`, `docs/PLAN.md`, 강의 노트(`../lecture-notes`)
 - 시험 결과는 `docs/test-results/날짜-단계.md`에 남긴다. 결과에는 실행한 명령이나 코드, 출력 원문, 캡처 파일 이름을 적는다.
 
 ## 0. 시험 준비
@@ -82,7 +82,7 @@
 | R-20 | PW | 응시 중 답 2개를 고르고 새로 고침, 대회 화면으로 갔다가 다시 들어옴 | 같은 응시, 같은 문항 순서, 같은 선택지 순서, 고른 답 유지 |
 | R-21 | 화면 | 응시 시작 4분 50초쯤 제출, 다른 응시자는 5분 10초쯤 제출 | 앞은 「제출」, 뒤는 「지각」 |
 | R-22 | MCP | R-21의 지각 응시 | `score = 0` |
-| R-23 | PW | 5분 지난 뒤 `submit-answers` | `result`가 「지각」으로 시작, 응시 화면에 머묾 |
+| R-23 | PW | 5분 지난 뒤 `submit-answers`. 또 다른 응시자가 응시를 시작하고 응시 화면을 나갔다가 시작 뒤 5분 15초쯤 다시 들어와 답을 고르고 `submit-answers`(공고 2.2절 5번, 채점 프로그램의 동작) | 둘 다 `result`가 「지각」으로 시작, 응시 화면에 머묾. 다시 들어온 화면에 `attempt-question`과 `answer-choice`가 그대로 있고 답을 고를 수 있음 |
 | R-24 | 화면 | T-끝의 종료 1분 전에 응시를 시작하고 종료 뒤 2분에 제출 | 「제출」, 순위표에 나옴 |
 | R-25 | MCP | R-21의 두 응시의 `started_at`, `submitted_at` | DB `now()`로 기록됨(요청 시각과 몇 초 안), 브라우저 시계와 무관 |
 | R-26 | PW | 정답 3개를 맞히고 제출 | `my-score`가 3 |
@@ -128,7 +128,7 @@
 | R-51 | 화면 | 로컬에서 `OPENROUTER_MODELS`를 없는 모델로 두고 `ai-draft` | `result`가 「실패」로 시작하고 손으로 넣는 양식을 안내 |
 | R-52 | PW | AI 초안 가운데 출처가 빈 것을 승인 | 「막힘」 |
 | R-53 | PW | 본문에 「가장」, 기준 칸 빈칸으로 승인, 기준을 채워 다시 승인. 선택지에만 「최초」가 있는 경우도(D-03) | 빈칸은 「막힘」, 채우면 승인 |
-| R-54 | PW | 근거 문장이 자료에 없음, 자료의 문장을 줄바꿈만 다르게 넣음(D-02), 자료가 빈 대회(D-01) | 없음과 빈 자료는 「막힘」, 줄바꿈 차이는 승인 |
+| R-54 | PW, MCP | 근거 문장이 자료에 없음, 자료의 문장을 줄바꿈만 다르게 넣음(D-02), 자료가 빈 대회(D-01). 또 `source-save`를 누르지 않고 `source-text`만 고친 뒤 `question-save`(D-01 안전장치) | 없음과 빈 자료는 「막힘」, 줄바꿈 차이는 승인. 안전장치 사례는 저장된 자료가 칸의 값으로 바뀌고, 근거 검사가 새 자료로 이루어짐 |
 | R-55 | PW | 출처 칸 빈칸 | 「막힘」 |
 | R-56 | PW | 선택지 「서울」과 「서울 」, 대소문자만 다른 선택지(D-05) | 「막힘」 |
 | R-57 | MCP | 저장한 문항과 자료 | `criterion`, `evidence`, `evidence_source`, `qz_contest_sources.source_text`에 저장됨 |
@@ -140,16 +140,16 @@
 |---|---|---|---|
 | R-59 | 표지 | 3장의 시점마다 표지 점검 코드 | ② 줄이 「0개」 |
 | R-60 | PW | `/login` | 로그인 표지 4개 |
-| R-61 | PW | 외부인이 첫 화면 → `contest-link` → 순위표 | 끊기지 않고 순위표까지 감 |
+| R-61 | PW, MCP | 외부인이 첫 화면 → `contest-link` → 순위표. 또 첫 화면 목록에서 T-미래(시작 전), T-진행(진행 중), T-끝(끝남)을 찾음. MCP로 시험용 대회를 더해 대회를 50개 이상으로 만든 뒤 첫 화면의 `contest-link` 수를 셈 | 끊기지 않고 순위표까지 감. 세 상태의 대회가 모두 보임. `contest-link` 수가 DB의 대회 수와 같고, 쪽 나누기나 「더 보기」 단추가 없음 |
 | R-62 | PW | `contest-link`로 연 대회 화면 | 출제자에게 문항 넣기 칸과 `question-approve`, 응시자에게 `start-attempt` |
 | R-63 | PW | 출제자의 대회 화면 | 응시 목록과 응시마다 `leave-count`(링크가 아니라 화면 안) |
 | R-64 | 화면 | 배포 주소에서 `login-github` | 깃허브 인증 화면으로 가고, 인증 뒤 배포 주소로 돌아옴. 로그인 뒤 `logout` |
 | R-65 | PW | 첫 화면 → `contest-new` → 개최 화면 | 개최 표지 4개 |
 | R-66 | PW | 출제자의 대회 화면 | 문항 넣기 표지 전부(`question-choice-1`~`4` 포함) |
 | R-67 | 화면 | R-51과 같음 | 「실패」 |
-| R-68 | PW | 승인 전과 뒤의 같은 문항 | 승인 전에는 그 묶음 안에 `question-approve`, 승인 뒤에는 없음 |
+| R-68 | PW | 승인 전과 뒤의 같은 문항 | 승인 전에는 그 묶음 안에 `question-approve`, 승인 뒤에는 없음. 초안 카드 안에 입력 칸이 없음 |
 | R-69 | PW | 응시를 시작한 응시자의 대회 화면 | `start-attempt` 없음, 이어 풀기 링크에 표지 없음 |
-| R-70 | PW | 응시 화면 | `attempt-question`이 보이는 순서대로, 문항마다 `answer-choice` 4개 |
+| R-70 | PW | 응시 화면 | `attempt-question`이 보이는 순서대로 있고 그 수가 승인 문항 수와 같음(한 화면에 전체, 「다음」 단추 없음). 각 `attempt-question` 요소 안에 `answer-choice` 4개 |
 | R-71 | PW | 제출, 지각, 막힘, 실패 각각의 `result` | 첫 낱말이 각각 「제출」, 「지각」, 「막힘」, 「실패」 |
 | R-72 | PW | 내 답안 | `my-answers` 안에 `my-score`, 문항마다 `my-answer-row`, 행 안에 `my-choice` |
 | R-73 | PW | R-38과 같음 | 금지 글자 없음 |
@@ -157,7 +157,7 @@
 | R-75 | PW | 외부인의 대회 화면 | 순위표가 화면 안에 있음(`leaderboard-link`는 두지 않음) |
 | R-76 | PW | 외부인의 첫 화면 아래쪽 | `build-sha`가 커밋 번호 앞 7자리, `submitter`가 학번 끝 4자리와 이름 |
 | R-77 | 화면, MCP | 배포 앱에서 `contest-starts`에 `2026-12-15T09:00`(또는 그날 이후 값)을 넣어 저장 | DB의 `starts_at`이 입력한 한국 시각 - 9시간(UTC)(예: `09:00`을 넣으면 `00:00:00+00`) |
-| R-78 | PW | 2장의 흐름 | 끝까지 통과 |
+| R-78 | PW | 2장의 흐름. 초안이 2개 이상일 때 각 초안 카드(표라면 행) | 끝까지 통과. 카드마다 본문이 글자로 보이고(입력 칸의 값이 아님), 그 카드에 다른 초안의 본문이 없음 |
 | R-79 | 표지 | 3장 | 3장의 시점에 실행함 |
 
 **앱 구조(R-80~R-91)**
@@ -210,7 +210,7 @@
 | 순서 | 계정 | 동작(표지) | 기대 결과 | 기본 기능 |
 |---|---|---|---|---|
 | 1 | 출제자1 | `/login`에서 `login-email`, `login-password`, `login-submit` → 첫 화면 `contest-new` → `contest-title`, `contest-starts`(지금 + 3분, `datetime-local` 형식), `contest-ends`(시작 + 6분) → `contest-save` | 대회가 첫 화면 목록에 생김 | ① |
-| 2 | 출제자1 | `contest-link`로 대회 화면 → `source-text`에 자료를 넣고 `source-save` → 문항마다 양식 1개에 `question-body`, `question-choice-1`~`4`, `question-correct`, `question-criterion`, `question-evidence`, `question-evidence-source`를 채워 `question-save` → 그 본문이 보이는 초안의 `question-approve`, 5번 반복 | 승인 문항 5개(D-01 답에 따라 자료 넣기 단계가 없어도 되는지 확인) | ② |
+| 2 | 출제자1 | `contest-link`로 대회 화면 → `source-text`에 자료를 넣고 `source-save` → 문항마다 양식 1개에 `question-body`, `question-choice-1`~`4`, `question-correct`, `question-criterion`, `question-evidence`, `question-evidence-source`를 채워 `question-save` → 그 본문이 보이는 초안의 `question-approve`, 5번 반복 | 승인 문항 5개(채점 프로그램도 문항 전에 자료를 넣음, 공고 2.6.10항) | ② |
 | 3 | 응시자1 | 시작 시각 뒤 `contest-link` → `start-attempt` → `attempt-question`마다 `answer-choice` 하나 → `submit-answers` | `result`가 「제출」로 시작 | ③ |
 | 4 | 응시자1 | 대회 화면의 `my-answers` | `my-score`, 문항마다 `my-answer-row`와 `my-choice`. 공개 전이라 `correct-choice`와 금지 글자가 없음 | ④ |
 | 5 | 응시자1 | 대회 화면의 순위표 | 자기 `leaderboard-row`, `rank`, `name`(응시자1), `score`, `elapsed`가 숫자 | ⑤ |

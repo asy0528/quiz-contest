@@ -2,9 +2,9 @@
 
 # 구현 계획: 공정한 온라인 퀴즈 대회 웹 앱
 
-- 근거: 공고(`docs/기말 과제 공고 261126.md`), `docs/PRD.md`, `docs/DESIGN.md`, 강의 노트(`../lecture-notes`, 저장소 밖)
+- 근거: 공고(`docs/기말 과제 공고 261204.pdf`, 12/4 보완 공고. 옛 공고 `docs/기말 과제 공고 261126.md`는 이력으로 남겨 둠), `docs/PRD.md`, `docs/DESIGN.md`, 강의 노트(`../lecture-notes`, 저장소 밖)
 - 시험의 자세한 항목은 `docs/TEST-PLAN.md`에 둔다.
-- 마감: 12/14(월) 23:59. 마감 뒤에는 기본 브랜치 커밋, 배포, Supabase 정의 변경, Vercel 설정 변경, `final` 태그 이동을 하지 않는다(`CLAUDE.md`, 공고 3.2절 1번).
+- 마감: 12/14(월) 23:59. 마감 뒤에는 기본 브랜치 커밋, 배포, Supabase 정의 변경, Vercel 설정 변경, `final` 태그 이동을 하지 않는다(`CLAUDE.md`, 공고 3.2절 1번). `db/schema.sql`과 `supabase/migrations/`는 앱 코드이므로 마감 전에 확정한다(마감 뒤에 고치면 앱 점수 -11점).
 
 ## 1. 작업 규칙
 
@@ -126,7 +126,7 @@ docs/PLAN.md의 N단계를 구현해 줘.
   - DB 함수(DESIGN 5장)
   - `revoke all` 뒤의 읽기 권한과 열 단위 권한, RLS 정책(조건식은 DESIGN 3.1절 그대로), 함수 실행 권한(DESIGN 3.3절)
 - 적용: 클로드가 Supabase MCP로 적용하고, 사람이 승인 창의 SQL을 읽고 승인한다. MCP 적용이 거절되면 사람이 SQL Editor에서 실행한다(8장 8.5.3.1목 b.2)).
-- 첫 화면의 대회 목록(`contest-link`)
+- 첫 화면의 대회 목록(`contest-link`): 시작 전, 진행 중, 끝난 대회를 모두, 쪽 나누기와 개수 제한 없이(DESIGN 6.1절)
 
 **채점용 계정(이 단계 안에서)**
 - **[직접]** Supabase 대시보드 `Authentication` → `Users` → `Add user`에서 공고 4.2절 표의 이메일 5개를 만든다. 비밀번호는 e-class 쪽지의 값을 그대로 입력하고, `Auto confirm user`를 켠다(8장 8.5.3.2목 b.1)). 비밀번호는 어떤 파일이나 대화에도 쓰지 않는다.
@@ -147,18 +147,15 @@ docs/PLAN.md의 N단계를 구현해 줘.
 **만들 것**
 - `/contests/new`: 대회 개최(`contest-title`, `contest-starts`, `contest-ends`, `contest-save`, `result`), KST 해석(DESIGN 7.1절), 첫 화면의 `contest-new`
 - `/onboarding`: 역할과 표시 이름 정하기(D-08, D-18)
-- 대회 화면의 출제자 영역: 자료 칸과 저장, 문항 양식 하나(본문, 선택지 4개, 정답, 판단 기준, 근거 문장, 근거의 출처), 초안 목록(본문과 `question-approve`를 한 묶음으로), 승인 문항 목록
+- 대회 화면의 출제자 영역: 자료 칸(저장된 자료로 채워 보여 줌)과 저장, 문항 양식 하나(본문, 선택지 4개, 정답, 판단 기준, 근거 문장, 근거의 출처), 초안 목록(카드마다 본문 글자와 `question-approve`, 입력 칸 없음, 「고치기」로 위쪽 양식에 불러옴), 승인 문항 목록(DESIGN 6.1절)
+- `question-save`를 누를 때 `source-text` 칸의 값이 저장된 자료와 다르면 `qz_save_source`를 먼저 부르고 문항을 저장(D-01 안전장치, DESIGN 5장)
+- 승인을 막는 판단(자료가 비었거나 근거 문장이 자료에 없음 등)은 DB의 승인 조건 검사 함수(DESIGN 2.4절)에 둔다. 서버 코드는 같은 조건을 따로 구현하지 않고, 승인 전에 까닭을 보여 줄 때도 DB 함수(`qz_question_problems(question_id)`)를 불러 그 결과를 쓴다.
 - 금지된 동작은 `result`에 「막힘: 까닭」(DESIGN 6.1절)
-
-**D-01 태스크: 「자료가 비었을 때의 승인」을 한 곳에서만 정하기**
-- 자료가 비었거나 근거 문장이 자료에 없을 때 승인을 막는 판단을 DB의 승인 조건 검사 함수(DESIGN 2.4절) **한 곳에만** 둔다.
-- 이 함수의 맨 위에 「자료가 비었을 때 근거 검사를 할지」를 정하는 값 하나(`v_require_source_match boolean := true`)를 두고, 주석에 「D-01: 교수 답에 따라 이 줄만 바꿈」이라고 적는다.
-- 서버 코드는 같은 조건을 따로 구현하지 않는다. 승인 전에 까닭을 보여 줄 때도 DB 함수(`qz_question_problems(question_id)`)를 불러 그 결과를 쓴다.
-- 끝 확인: `grep -rn "source_text" src supabase` 결과에서 판단식이 승인 조건 검사 함수 한 곳에만 있음
 
 **끝 확인**
 - Playwright MCP로 로컬에서 출제자1이 대회를 열고, 자료를 저장하고, 문항 5개를 저장해 승인하는 흐름(TEST-PLAN 2장의 1~2번)
 - 승인 조건 4가지를 어긴 초안이 「막힘」으로 막히는지(TEST-PLAN R-53~R-56)
+- 초안 카드 안에 본문이 글자로 있고 입력 칸과 다른 초안의 본문이 없는지, `source-save` 없이 자료 칸을 고치고 `question-save`를 누르면 자료도 저장되는지(TEST-PLAN R-78, R-54)
 - 2.6.11항 표지 점검 코드를 `/contests/new`와 출제자의 대회 화면에서 실행한 출력(TEST-PLAN 3장)
 
 **내가 직접 확인할 항목**
@@ -169,7 +166,7 @@ docs/PLAN.md의 N단계를 구현해 줘.
 
 **만들 것**
 - 대회 화면의 응시자 영역: `start-attempt`(응시가 없을 때), 이어 풀기 링크(표지 없음), 내 답안(`my-answers`, `my-score`, `my-answer-row`, `my-choice`, `correct-choice`)
-- `/contests/[id]/attempt`: `attempt-question`, `answer-choice`, `submit-answers`, `result`, 남은 시간(서버 시각 보정), 화면 이탈 횟수 문구. 제출하면 이 화면에 머물면서 「제출」이나 「지각」을 보여 줌
+- `/contests/[id]/attempt`: `attempt-question`(문항 전체를 한 화면에, 「다음」 단추 없음), `answer-choice`(그 문항의 `attempt-question` 안), `submit-answers`, `result`, 남은 시간(서버 시각 보정), 화면 이탈 횟수 문구. 제출하면 이 화면에 머물면서 「제출」이나 「지각」을 보여 줌. 5분이 지난 뒤 다시 들어와도 문항과 선택지를 보여 주고 답 고르기와 제출을 막지 않음(DESIGN 7.1절)
 - 화면 이탈 기록 경로(`/api/attempts/[id]/leave`)와 감지(DESIGN 7.2절)
 - 대회 화면의 순위표(`leaderboard-row`, `rank`, `name`, `score`, `elapsed`)와 출제자의 응시 목록(`leave-count`)
 
@@ -181,6 +178,7 @@ docs/PLAN.md의 N단계를 구현해 줘.
 **내가 직접 확인할 항목**
 - 배포 주소에서 응시 중 다른 탭으로 두 번 옮겨 간 뒤, 응시 화면 문구와 출제자 응시 목록의 `leave-count`가 2인지
 - 5분이 지난 뒤 제출하면 「지각」이 나오고 순위표에 없는지
+- 응시를 시작하고 응시 화면을 나갔다가 5분 15초쯤 뒤 다시 들어와, 문항과 선택지가 보이고 답을 고른 뒤 제출하면 「지각」이 나오는지(공고 2.2절 5번)
 - 콘솔에서 제출한 응시의 답을 바꾸는 함수를 부르면 거절되는지
 
 ### 5단계: AI 초안(`stage-5-ai`)
@@ -221,7 +219,7 @@ docs/PLAN.md의 N단계를 구현해 줘.
 ### 7단계: 마감 문서(`stage-7-release`)
 
 **만들 것**
-- `db/schema.sql`: 클로드가 Supabase MCP로 현재 표, 제약, 정책, 함수, 트리거를 SQL로 내보냄(공고 2.7.2항)
+- `db/schema.sql`: 클로드가 Supabase MCP로 현재 표, 제약, 정책, 함수, 트리거를 SQL로 내보냄(공고 2.7.2항). `db/schema.sql`과 `supabase/migrations/`는 앱 코드이므로 이 단계에서 확정하고 마감 뒤에는 고치지 않음(공고 3.2절 1번)
 - `README.md`: 앱 주소, 역할별 쓰는 법(3줄 안팎), 접근 제한 방식(「2가지 방식을 함께 씀」), 2.7.3항에서 바꾼 구조(`qz_contest_sources`, `qz_attempt_items`, 더한 열), 문서 경로(기본 경로이므로 확인만)(공고 4.2절 2번)
 - 보고서 초안의 재료 정리(시험 결과, 증거 목록, 리뷰 지적 표)
 
@@ -248,7 +246,7 @@ docs/PLAN.md의 N단계를 구현해 줘.
 | 9 | e-class 제출: 직접 작성 칸 3줄(저장소 주소, 배포 주소, Supabase 주소와 publishable 키) 순서대로, 첨부 3개 | **[직접]** | 공고 4.1절 순서 |
 
 - 대화 기록 zip은 저장소에 커밋하지 않는다(`.gitignore`의 `session-export-*.zip`).
-- 마감 뒤에는 `main`에 커밋하지 않는다. 마감 뒤에 고칠 것을 찾으면 보고서의 「해결하지 못한 문제」로만 적는다.
+- 마감 뒤에는 `main`에 커밋하지 않는다. 마감 뒤에 고칠 것을 찾으면 보고서의 「해결하지 못한 문제」로만 적는다. 문서만 바꿔도 총점 5점, 앱 코드(문서를 뺀 모든 파일)를 바꾸면 앱 점수 -11점이다(공고 3.2절 1번).
 
 ## 5. 마감 전후의 DB 일시정지 확인
 
