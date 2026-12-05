@@ -42,3 +42,13 @@ Thumbs.db
 
 # Claude 세션 내보내기 파일(공고 4.1절 6번: 저장소에 커밋하지 않음)
 session-export-*.zip
+
+# 제출용 압축 파일(공고 4.1절 4번, 6번)
+*_대화기록.zip
+*_저장소.zip
+
+# Claude Code 로컬 설정(승인한 명령이 원문으로 저장될 수 있음)
+.claude/settings.local.json
+
+# Playwright MCP 출력
+.playwright-mcp/
