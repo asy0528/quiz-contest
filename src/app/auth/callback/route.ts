@@ -13,8 +13,11 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      const profile = await loadProfile(supabase, data.user.id);
-      return NextResponse.redirect(`${origin}${profile ? "/" : "/onboarding"}`);
+      // 프로필 조회가 실패하면(일시적인 DB 오류 등) 오류 화면 대신 로그인 화면의 안내로 보낸다.
+      const profile = await loadProfile(supabase, data.user.id).catch(() => undefined);
+      if (profile !== undefined) {
+        return NextResponse.redirect(`${origin}${profile ? "/" : "/onboarding"}`);
+      }
     }
   }
   return NextResponse.redirect(`${origin}/login?error=callback`);
