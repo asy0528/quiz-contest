@@ -121,6 +121,8 @@ export default function SetterArea({
 
       <h3>{form.id ? "초안 고치기" : "문항 넣기"}</h3>
       <form onSubmit={onSaveQuestion}>
+        {/* 저장하는 동안 칸을 잠근다. 저장이 끝나 양식을 비울 때 그사이 넣은 값이 지워지지 않게 하려는 것이다. */}
+        <fieldset disabled={pending}>
         <label>
           본문
           <textarea
@@ -188,6 +190,7 @@ export default function SetterArea({
             새 문항으로
           </button>
         )}
+        </fieldset>
       </form>
 
       <p data-testid="result" role="status">
