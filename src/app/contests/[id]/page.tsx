@@ -3,7 +3,7 @@
 // 순위표와 응시자 영역은 4단계에서 더한다.
 import { notFound } from "next/navigation";
 import { getViewer } from "@/lib/profile";
-import SetterArea from "./setter-area";
+import SetterArea, { type SetterQuestion } from "./setter-area";
 
 const kst = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
@@ -34,10 +34,16 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
 
   // 출제자용 데이터는 정답과 근거가 들어 있어 DB 함수로만 읽는다(DESIGN 4장).
   let source = "";
+  let questions: SetterQuestion[] = [];
   if (isOwner) {
-    const { data, error } = await supabase.rpc("qz_get_source", { p_contest_id: contest.id });
-    if (error) throw error;
-    source = data ?? "";
+    const [sourceRes, questionsRes] = await Promise.all([
+      supabase.rpc("qz_get_source", { p_contest_id: contest.id }),
+      supabase.rpc("qz_setter_questions", { p_contest_id: contest.id }),
+    ]);
+    if (sourceRes.error) throw sourceRes.error;
+    if (questionsRes.error) throw questionsRes.error;
+    source = sourceRes.data ?? "";
+    questions = questionsRes.data ?? [];
   }
 
   return (
@@ -47,7 +53,7 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
         시작 {kst.format(new Date(contest.starts_at))} ~ 종료 {kst.format(new Date(contest.ends_at))}
       </p>
 
-      {isOwner && <SetterArea contestId={contest.id} savedSource={source} />}
+      {isOwner && <SetterArea contestId={contest.id} savedSource={source} questions={questions} />}
     </>
   );
 }

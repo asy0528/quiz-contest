@@ -22,3 +22,10 @@ label {
   display: block;
   margin: 0.5rem 0;
 }
+
+/* 초안 카드와 승인 문항: 한 문항씩 칸으로 나눈다 */
+.card {
+  margin: 0.5rem 0;
+  padding: 0.5rem;
+  border: 1px solid #ccc;
+}
