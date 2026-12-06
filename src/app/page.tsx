@@ -14,7 +14,7 @@ const kst = new Intl.DateTimeFormat("ko-KR", {
 
 export default async function HomePage() {
   // 로그인했는데 프로필이 없으면 여기서 /onboarding으로 보낸다(D-08).
-  const { supabase, user } = await getViewer();
+  const { supabase, user, profile } = await getViewer();
 
   // 외부인(anon)은 이 4개 열에만 읽기 권한이 있으므로 열을 나열한다(select *는 거절됨).
   const { data: contests, error } = await supabase
@@ -35,6 +35,14 @@ export default async function HomePage() {
         </form>
       ) : (
         <Link href="/login">로그인</Link>
+      )}
+
+      {profile?.role === "setter" && (
+        <p>
+          <Link data-testid="contest-new" href="/contests/new">
+            대회 열기
+          </Link>
+        </p>
       )}
 
       <h2>대회 목록</h2>
