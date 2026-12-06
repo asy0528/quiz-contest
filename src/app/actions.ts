@@ -5,6 +5,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { loadProfile } from "@/lib/profile";
 
 export type LoginState = { result: string };
 
@@ -20,11 +21,13 @@ async function loginWithPassword(formData: FormData): Promise<LoginState> {
   const password = String(formData.get("password") ?? "");
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     return { result: "실패: 이메일이나 비밀번호가 맞지 않습니다." };
   }
-  redirect("/");
+  // 프로필(역할)이 없으면 역할 정하기 화면으로 보낸다(D-08).
+  const profile = await loadProfile(supabase, data.user.id);
+  redirect(profile ? "/" : "/onboarding");
 }
 
 async function loginWithGithub(): Promise<LoginState> {
