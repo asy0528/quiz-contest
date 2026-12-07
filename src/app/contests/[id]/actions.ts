@@ -3,6 +3,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 // result: data-testid="result"에 보일 글(「막힘」, 「실패」로 시작). notice: 성공 안내(표지 없음).
@@ -61,6 +62,31 @@ export async function saveQuestion(input: QuestionInput): Promise<ActionResult> 
   if (error) return { result: `막힘: ${error.message}`, notice: "" };
   refresh();
   return { result: "", notice: "초안으로 저장했습니다. 아래 초안 목록에서 승인해 주세요." };
+}
+
+// 응시 시작. 제출하지 않은 응시가 이미 있으면 새로 만들지 않고 응시 화면으로 보낸다(R-20, DESIGN 5장).
+// 역할, 기간, 문항 수, 두 번째 응시는 qz_start_attempt가 검사하고, 거부되면 「막힘: 문구」를 돌려준다.
+export async function startAttempt(contestId: string): Promise<string> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return "막힘: 로그인해야 응시할 수 있습니다.";
+
+  const { data: attempt, error: readError } = await supabase
+    .from("qz_attempts")
+    .select("id, submitted_at")
+    .eq("contest_id", contestId)
+    .eq("player_id", user.id)
+    .maybeSingle();
+  if (readError) return `막힘: ${readError.message}`;
+
+  // 제출한 응시가 있으면 함수를 불러 DB가 「이미 응시한 대회입니다.」로 거부하게 한다(R-18).
+  if (!attempt || attempt.submitted_at !== null) {
+    const { error } = await supabase.rpc("qz_start_attempt", { p_contest_id: contestId });
+    if (error) return `막힘: ${error.message}`;
+  }
+  redirect(`/contests/${contestId}/attempt`);
 }
 
 // 승인. 승인 조건은 트리거 qz_questions_guard가 검사하고, 거부 문구를 그대로 보여 준다(PLAN 3단계).
