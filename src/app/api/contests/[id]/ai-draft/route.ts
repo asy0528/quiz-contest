@@ -39,13 +39,29 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { data: saved, error: readError } = await supabase.rpc("qz_get_source", { p_contest_id: id });
   if (readError) return blocked(readError.message, 403);
 
+  // 시작한 대회면 모델을 부르지 않고 막는다(리뷰 지적 1). 서버 시각으로 미리 거르는 것이고,
+  // 최종 판정은 지금처럼 qz_save_source, qz_save_question이 DB의 now()로 한다.
+  const { data: contest, error: contestError } = await supabase
+    .from("qz_contests")
+    .select("starts_at")
+    .eq("id", id)
+    .single();
+  if (contestError) return blocked(contestError.message, 400);
+  if (new Date(contest.starts_at).getTime() <= Date.now()) {
+    return blocked("시작한 대회에는 초안을 만들 수 없습니다.", 400);
+  }
+
   // D-01 안전장치: 칸의 값이 비어 있지 않고 저장된 자료와 다르면 먼저 저장한다(question-save와 같음).
   let source: string = saved ?? "";
+  let sourceSaved = false;
   if (sourceText.trim() !== "" && sourceText !== source) {
     const { error: saveError } = await supabase.rpc("qz_save_source", { p_contest_id: id, p_text: sourceText });
     if (saveError) return blocked(saveError.message, 400);
     source = sourceText;
+    sourceSaved = true;
   }
+  // 자료를 먼저 저장한 뒤 실패하면 그 사실을 알린다(리뷰 지적 4).
+  const savedNotice = sourceSaved ? "자료는 저장했습니다." : "";
   if (source.trim() === "") {
     return Response.json(
       { result: "실패: 자료가 비어 있어 AI 초안을 만들지 못했습니다. 자료를 넣거나 아래 칸에 문항을 직접 입력해 주세요.", notice: "" },
@@ -54,7 +70,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const questions = await draftQuestions(source);
-  if (!questions) return Response.json({ result: FAIL, notice: "" }, { status: 502 });
+  if (!questions) return Response.json({ result: FAIL, notice: savedNotice }, { status: 502 });
 
   // 승인하지 않은 초안으로만 저장한다(R-11). 승인 조건은 승인할 때 트리거가 검사한다(R-52).
   let count = 0;
@@ -71,7 +87,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       p_origin: "ai",
     });
     if (error) {
-      const notice = count > 0 ? `만든 초안 ${count}개를 저장한 뒤 멈췄습니다.` : "";
+      const notice = [savedNotice, count > 0 ? `만든 초안 ${count}개를 저장한 뒤 멈췄습니다.` : ""]
+        .filter((s) => s !== "")
+        .join(" ");
       return Response.json({ result: `막힘: ${error.message}`, notice }, { status: 400 });
     }
     count += 1;

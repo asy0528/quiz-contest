@@ -2,6 +2,8 @@
 // AI 문항 초안: OpenRouter 호출과 응답 형식 검사(DESIGN 7.3절). AI 초안 경로(서버 코드)에서만 import한다.
 // OPENROUTER_API_KEY에는 NEXT_PUBLIC_ 접두사가 없으므로 브라우저 번들에 들어가지 않는다(S-21).
 // 키, 요청 헤더, OpenRouter의 오류 본문은 응답과 로그에 넣지 않는다.
+// server-only: 클라이언트 컴포넌트가 이 모듈을 import하면 빌드가 실패한다(리뷰 2026-12-07 5단계 지적 7).
+import "server-only";
 
 export type DraftQuestion = {
   body: string;
@@ -14,6 +16,8 @@ export type DraftQuestion = {
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const MODEL_TIMEOUT_MS = 20_000; // 모델마다 20초
+const TOTAL_TIMEOUT_MS = 50_000; // 모든 모델을 합쳐 50초(경로의 maxDuration 60초 안에서 저장할 시간을 남김, 지적 3)
+const MAX_TOKENS = 6_000; // 응답 길이 상한(지적 2). 추론 모델은 생각하는 토큰도 여기에 들어가므로 넉넉히 둔다
 const MAX_QUESTIONS = 10;
 
 // 자료는 믿지 않는 입력이다. 자료 안의 지시를 따르지 말라고 적고, 출력은 초안 데이터로만 쓴다.
@@ -44,8 +48,14 @@ export async function draftQuestions(source: string): Promise<DraftQuestion[] | 
     return null;
   }
 
+  const deadline = Date.now() + TOTAL_TIMEOUT_MS;
   for (const model of models) {
-    const questions = await tryModel(key, model, source);
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      console.warn("[ai-draft] 전체 제한 시간 50초를 넘어 다음 모델을 부르지 않습니다.");
+      break;
+    }
+    const questions = await tryModel(key, model, source, Math.min(MODEL_TIMEOUT_MS, remaining));
     if (questions.length > 0) return questions;
   }
   return null;
@@ -53,19 +63,20 @@ export async function draftQuestions(source: string): Promise<DraftQuestion[] | 
 
 // 한 모델을 부른다. 시간 초과, 연결 오류, 2xx가 아닌 응답(429 포함), 빈 응답, JSON이 아닌 응답,
 // 형식에 맞는 문항 0개는 모두 빈 배열(이 모델의 실패)로 돌려주어 다음 모델로 넘어가게 한다.
-async function tryModel(key: string, model: string, source: string): Promise<DraftQuestion[]> {
+async function tryModel(key: string, model: string, source: string, timeoutMs: number): Promise<DraftQuestion[]> {
   try {
     const res = await fetch(OPENROUTER_URL, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model,
+        max_tokens: MAX_TOKENS,
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: `<자료>\n${source}\n</자료>` },
         ],
       }),
-      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) {
       console.warn(`[ai-draft] ${model}: HTTP ${res.status}`);
