@@ -60,11 +60,14 @@ export default function AttemptForm({
   }, [deadline, serverNow]);
 
   // 화면 이탈: 탭 숨김과 창 포커스 잃음을 감지하되, 돌아오기 전까지는 한 번으로 센다(D-14).
+  // 새로 고침과 다른 주소로의 이동은 세지 않는다(공고 2.2절 4번, 8번). 페이지를 떠날 때는 pagehide가
+  // visibilitychange(숨김)보다 먼저 오므로, pagehide 뒤의 숨김과 blur는 무시한다.
   useEffect(() => {
     let away = false;
+    let unloading = false;
 
     function leave() {
-      if (away || submittedRef.current) return;
+      if (away || unloading || submittedRef.current) return;
       away = true;
       fetch(`/api/attempts/${attemptId}/leave`, { method: "POST", keepalive: true })
         .then((res) => (res.ok ? res.json() : null))
@@ -80,14 +83,26 @@ export default function AttemptForm({
       if (document.visibilityState === "hidden") leave();
       else back();
     }
+    function onPageHide() {
+      unloading = true;
+    }
+    // 뒤로 가기 캐시에서 되살아나면 다시 센다.
+    function onPageShow() {
+      unloading = false;
+      away = false;
+    }
 
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("blur", leave);
     window.addEventListener("focus", back);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("blur", leave);
       window.removeEventListener("focus", back);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, [attemptId]);
 
