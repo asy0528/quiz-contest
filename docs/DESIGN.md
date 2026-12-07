@@ -252,7 +252,7 @@ Postgres는 새 함수의 실행 권한을 기본으로 `public`에 준다. 그�
 | 응시 시작 | `qz_start_attempt(contest_id)` | 역할이 `player`(D-07), `starts_at <= now() < ends_at`, 승인 문항 수 5~20(D-06), 이 대회에 응시한 적 없음(유일 제약으로도 막음). `started_at = now()`. 문항 순서와 선택지 순서를 섞어 `qz_attempt_items`에 저장함(D-15) | 이미 응시가 있으면 새로 만들지 않고 이어 풀기 화면으로 보냄(R-20) |
 | 답 저장 | `qz_save_response(attempt_id, question_id, choice)` | 자기 응시, 아직 제출 안 함. 외래 키로 그 응시의 문항인지 확인됨 | 선택지를 고를 때마다 부름(D-16) |
 | 제출 | `qz_submit_attempt(attempt_id, answers)` | 자기 응시, 아직 제출 안 함. 넘어온 답을 저장하고, `submitted_at = now()`. 제한 시간 안(`<= 5분`)이면 맞힌 수, 지나면 0을 `score`에 기록함. 답하지 않은 문항은 틀린 것으로 셈(D-17) | 돌려받은 지각 여부로 「제출」이나 「지각」을 보여 줌(점수 외의 정오는 보여 주지 않음) |
-| 화면 이탈 기록 | `qz_record_leave(attempt_id)` | 자기 응시, 아직 제출 안 함. `leave_count`를 1 늘리고 새 값을 돌려줌 | 7.3절 |
+| 화면 이탈 기록 | `qz_record_leave(attempt_id)` | 자기 응시, 아직 제출 안 함. `leave_count`를 1 늘리고 새 값을 돌려줌 | 7.2절 |
 | 내 답안 | `qz_my_answers(contest_id)` | 자기 응시. 공개 시각 전에는 정답과 정오를 빼고 돌려줌 | |
 | 순위표 | `qz_leaderboard(contest_id)` | (외부인도 실행) 제출했고 `is_late = false`인 응시만, `rank() over (order by score desc, elapsed asc)`, 같은 순위 안에서는 `submitted_at` 순(D-13). 돌려주는 열은 순위, 이름, 점수, 풀이 시간(초)뿐임 | 진행 중에도 보여 줌(D-12) |
 
@@ -280,7 +280,7 @@ Postgres는 새 함수의 실행 권한을 기본으로 `public`에 준다. 그�
 
 - 순위표, 내 답안, 응시 목록을 모두 대회 화면 안에 둔다. 그래서 `leaderboard-link`, `my-answers-link`, 「응시 목록」 링크는 두지 않는다(공고 2.6.1항, 2.6.7항, 2.6.8항에서 「화면에 없으면」 두는 표지).
 - 문항 양식 하나에 본문, 선택지, 정답, 판단 기준, 근거 문장, 근거의 출처를 모두 둔다(공고 2.6.10항).
-- 금지된 동작의 표시(R-47)는 단추를 그대로 두고, 누르면 서버와 DB가 검사해 `result`에 「막힘: 까닭」을 보여 주는 방식으로 통일한다. 예를 들어 시작 전의 `start-attempt`를 누르면 「막힘: 아직 시작 전입니다.」가 나온다. 서버나 DB가 실제로 막는지가 화면에 그대로 드러나게 하려는 것이다.
+- 금지된 동작의 표시(R-47)는 단추를 그대로 두고, 누르면 서버와 DB가 검사해 `result`에 「막힘: 까닭」을 보여 주는 방식으로 통일한다. 예를 들어 시작 전의 `start-attempt`를 누르면 「막힘: 진행 중인 대회에만 응시할 수 있습니다.」가 나온다. 서버나 DB가 실제로 막는지가 화면에 그대로 드러나게 하려는 것이다.
   - 예외: `question-approve`는 승인한 문항에 두지 않는다(공고 2.6.5항). `start-attempt`는 이미 응시가 있으면 두지 않고 이어 풀기 링크로 바꾼다(공고 2.6.6항).
 - `submit-answers`를 누르면 응시 화면에 머물면서 `result`에 「제출」 또는 「지각」으로 시작하는 결과를 보여 준다. 바로 다른 화면으로 이동하지 않는다.
 - 정답 공개 시각 전에는 `my-answer-row` 안에 「정답」, 「오답」, 「맞음」, 「틀림」, ✓ 같은 글자를 두지 않는다. 표 제목이나 라벨로도 두지 않는다(공고 2.6.7항).
@@ -372,7 +372,7 @@ Postgres는 새 함수의 실행 권한을 기본으로 `public`에 준다. 그�
 | S-06 | 역할을 바꾸거나 남의 프로필을 만듦 | `/onboarding`은 프로필이 없을 때만 보임 | 쓰기 권한 없음, `qz_create_profile`은 `auth.uid()`의 프로필이 없을 때만 만듦, `qz_profiles_lock`이 역할 변경 거부 |
 | S-07 | 두 번 응시(동시 요청 포함) | 응시가 있으면 이어 풀기로 보냄 | `unique (contest_id, player_id)`, `qz_start_attempt`의 검사 |
 | S-08 | `started_at`, `submitted_at` 위조 | 시각을 요청에 넣지 않음 | 쓰기 권한 없음, 두 시각은 함수가 `now()`로 기록, `qz_attempts_lock`이 `started_at` 변경 거부 |
-| S-09 | 제출 뒤 답안 수정, 재제출 | 제출 뒤에는 응시 화면 대신 결과를 보여 줌 | `qz_save_response`와 `qz_submit_attempt`의 제출 여부 검사, `qz_responses_lock`, `qz_attempts_lock` |
+| S-09 | 제출 뒤 답안 수정, 재제출 | 제출 뒤에도 문항과 단추를 그대로 두고, 누르면 DB가 거부한 문구를 「막힘: 문구」로 보여 줌(6.1절) | `qz_save_response`와 `qz_submit_attempt`의 제출 여부 검사, `qz_responses_lock`, `qz_attempts_lock` |
 | S-10 | 기간 밖에서 응시 시작 | 누르면 「막힘」 | `qz_start_attempt`의 `starts_at <= now() < ends_at` 검사 |
 | S-11 | 승인 문항 5개 미만이나 20개 초과에서 응시 시작 | 누르면 「막힘」 | `qz_start_attempt`의 문항 수 검사(D-06) |
 | S-12 | 시작 뒤 문항, 정답, 시각 변경이나 문항 추가, 삭제, 승인 | 시작 뒤 저장과 승인은 「막힘」 | 함수의 시작 전 검사, `qz_questions_guard`, `qz_contests_lock` |
