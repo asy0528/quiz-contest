@@ -3,7 +3,8 @@
 // 자료 칸은 저장된 자료로 채워 보여 준다. 초안 카드에는 본문 글자와 승인 단추만 두고 입력 칸을 두지 않는다.
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { approveQuestion, saveQuestion, saveSource, type ActionResult } from "./actions";
 
 // qz_setter_questions가 돌려주는 열 가운데 이 화면이 쓰는 것
@@ -51,12 +52,41 @@ export default function SetterArea({
   const [form, setForm] = useState<QuestionForm>(emptyForm);
   const [message, setMessage] = useState<ActionResult>({ result: "", notice: "" });
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+
+  // AI 초안이 실패하면 손으로 넣는 양식의 본문 칸으로 안내한다(R-51). 저장 중에는 칸이 잠겨 있으므로 끝난 뒤에 옮긴다.
+  useEffect(() => {
+    if (!pending && message.result.startsWith("실패")) bodyRef.current?.focus();
+  }, [pending, message]);
 
   const drafts = questions.filter((q) => !q.approved);
   const approved = questions.filter((q) => q.approved);
 
   function onSaveSource() {
     startTransition(async () => setMessage(await saveSource(contestId, source)));
+  }
+
+  // AI 초안: 자료 칸의 값을 함께 보낸다. 서버가 저장된 자료와 다르면 먼저 저장한다(DESIGN 7.3절, D-01).
+  function onAiDraft() {
+    setMessage({ result: "", notice: "AI 초안을 만드는 중입니다. 1분 가까이 걸릴 수 있습니다." });
+    startTransition(async () => {
+      let res: ActionResult;
+      try {
+        const r = await fetch(`/api/contests/${contestId}/ai-draft`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sourceText: source }),
+        });
+        const data = await r.json();
+        res = { result: data.result ?? "", notice: data.notice ?? "" };
+      } catch {
+        // 연결이 끊기거나 함수 실행 시간이 넘어 JSON이 아닌 응답이 오면 실패로 본다.
+        res = { result: "실패: AI 초안을 만들지 못했습니다. 아래 칸에 문항을 직접 입력해 주세요.", notice: "" };
+      }
+      setMessage(res);
+      router.refresh();
+    });
   }
 
   function onSaveQuestion(e: React.FormEvent<HTMLFormElement>) {
@@ -117,6 +147,9 @@ export default function SetterArea({
       </label>
       <button data-testid="source-save" type="button" onClick={onSaveSource} disabled={pending}>
         자료 저장
+      </button>{" "}
+      <button data-testid="ai-draft" type="button" onClick={onAiDraft} disabled={pending}>
+        AI 초안 만들기
       </button>
 
       <h3>{form.id ? "초안 고치기" : "문항 넣기"}</h3>
@@ -126,6 +159,7 @@ export default function SetterArea({
         <label>
           본문
           <textarea
+            ref={bodyRef}
             data-testid="question-body"
             value={form.body}
             onChange={(e) => setForm({ ...form, body: e.target.value })}
