@@ -28,7 +28,7 @@ export default async function HomePage() {
 
       {user ? (
         <form action={logout}>
-          <span>{user.email ?? user.user_metadata?.user_name} 님</span>{" "}
+          <span>{profile?.display_name ?? user.email} 님</span>{" "}
           <button data-testid="logout" type="submit">
             로그아웃
           </button>
