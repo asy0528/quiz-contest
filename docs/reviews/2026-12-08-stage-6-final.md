@@ -65,3 +65,17 @@
 - `.env*` 파일, git 이력 전체(6단계 기록의 `git log -p` 검색만 근거), DB 문항 내용의 실제 사람 이름 여부.
 - 12/4 보완 공고 PDF 본문.
 - `@supabase/ssr`의 쿠키 기본값(SameSite, HttpOnly). 쿠키 관련 판단은 추측.
+
+## 지적 처리(사람이 정함, 2026-12-08 KST)
+
+| 번호 | 처리 | 커밋 | 근거(실행 결과) |
+|---|---|---|---|
+| 1 | 받아들임. P0001 문구만 그대로, 그 밖은 「막힘: 요청을 처리할 수 없습니다.」(도우미 `blockedText`) | `87c08d7`, 문서 `4f61b27` | 로컬: uuid 형식 오류 `leave` 400, `ai-draft` 403이 일반 문구. 함수 문구(남의 응시, 남의 대회, 시작한 대회의 `question-save`)는 그대로(`docs/test-results/2026-12-08-stage-6.md` 「리뷰 지적 1, 2, 3 고친 뒤 로컬 확인」) |
+| 2 | 받아들임. production에서는 localhost Origin 거부 | `26416bd`, 문서 `4f61b27` | `origin.ts`를 Node로 직접 실행: production에서 localhost 두 경우 false, 배포 주소 true. development에서 localhost true. `next dev`의 `fetch`는 Origin 검사를 지남 |
+| 3 | 받아들임. 외부인의 `/contests/new`는 `result` 「막힘: 로그인해야 합니다.」와 로그인 링크 | `8b4a508` | 로컬 외부인 창: 입력 칸 0개, 표지 result, build-sha, submitter. 출제자1은 양식 그대로 |
+| 4 | 지적은 틀림(`git ls-files .env.example`에 있음, 값 2개 모두 빔). 다만 확인하다 OPENROUTER 두 이름이 빠진 것을 찾아 더함 | `2b9a312` | `git show HEAD:.env.example`을 이름과 「값 비어 있음」만 보이게 걸러 출력. 더한 두 줄은 `.env*` 권한 규칙 때문에 사람이 넣었고 클로드는 내용을 보지 않음 |
+| 5 | 고치지 않음. 결과 파일에 알려진 한계로 한 줄 | `b60e2ec` | 설계 판단(공고에 최소 길이 조건 없음) |
+| 6 | 받아들임. DESIGN 2.4절을 `qz_norm` 기준으로 | `1b6cbb5` | 문서만 |
+| 7 | 건너뜀(사람이 정함) | 없음 | 권한 설정은 사람이 정한다 |
+
+- 배포 주소에서의 확인은 아직 하지 않았다. 위 앱 코드 커밋은 `main` 병합과 배포 뒤 확인해야 한다.
