@@ -3,6 +3,7 @@
 // 5분 제한으로 막지 않는다. 지각 판정은 qz_submit_attempt가 DB의 now()로 한다(DESIGN 7.1절).
 "use server";
 
+import { blockedText } from "@/lib/db-error";
 import { createClient } from "@/lib/supabase/server";
 import { submittedText } from "./result-text";
 
@@ -14,7 +15,7 @@ export async function saveResponse(attemptId: string, questionId: string, choice
     p_question_id: questionId,
     p_choice: choice,
   });
-  return error ? `막힘: ${error.message}` : "";
+  return error ? blockedText(error) : "";
 }
 
 // 제출. answers는 {문항 id: 섞기 전 선택지 번호}. 답하지 않은 문항은 빠진다(D-17).
@@ -26,6 +27,6 @@ export async function submitAttempt(
   const { data, error } = await supabase
     .rpc("qz_submit_attempt", { p_attempt_id: attemptId, p_answers: answers })
     .single<{ score: number; is_late: boolean }>();
-  if (error) return { result: `막힘: ${error.message}`, submitted: false };
+  if (error) return { result: blockedText(error), submitted: false };
   return { result: submittedText(data.is_late, data.score), submitted: true };
 }

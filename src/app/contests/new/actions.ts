@@ -3,6 +3,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { blockedText } from "@/lib/db-error";
 import { createClient } from "@/lib/supabase/server";
 
 export type ContestState = { result: string };
@@ -42,7 +43,7 @@ export async function createContest(_prev: ContestState, formData: FormData): Pr
     p_ends_at: endsAt,
   });
   if (error) {
-    return { result: `막힘: ${error.message}` };
+    return { result: blockedText(error) };
   }
   redirect(`/contests/${id}`);
 }

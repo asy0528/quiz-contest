@@ -3,6 +3,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { blockedText } from "@/lib/db-error";
 import { createClient } from "@/lib/supabase/server";
 
 export type OnboardingState = { result: string };
@@ -14,7 +15,7 @@ export async function createProfile(_prev: OnboardingState, formData: FormData):
     p_display_name: String(formData.get("display_name") ?? ""),
   });
   if (error) {
-    return { result: `막힘: ${error.message}` };
+    return { result: blockedText(error) };
   }
   redirect("/");
 }

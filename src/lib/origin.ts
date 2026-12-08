@@ -12,7 +12,8 @@ export function allowedOrigin(request: Request): boolean {
   } catch {
     return false;
   }
-  if (url.hostname === "localhost") return true;
+  // localhost는 로컬 개발(next dev)에서만 허용한다. 배포(production)에서는 허용하지 않는다(리뷰 2026-12-08 지적 2).
+  if (url.hostname === "localhost") return process.env.NODE_ENV !== "production";
   // 배포 주소: 요청을 받은 주소와 Origin의 호스트가 같아야 한다.
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   return url.protocol === "https:" && url.host === host;

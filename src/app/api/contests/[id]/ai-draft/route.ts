@@ -3,6 +3,7 @@
 // 주인 확인은 qz_get_source가, 시작 전인지와 형식은 qz_save_source, qz_save_question이 검사한다.
 // 응답 본문의 result는 화면의 data-testid="result"에 그대로 보인다(「막힘」, 「실패」로 시작).
 import { draftQuestions } from "@/lib/ai-draft";
+import { blockedText } from "@/lib/db-error";
 import { allowedOrigin } from "@/lib/origin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,7 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   // 주인이 아니면 qz_get_source가 거부한다. 이 검사를 지나야 모델을 부른다.
   const { data: saved, error: readError } = await supabase.rpc("qz_get_source", { p_contest_id: id });
-  if (readError) return blocked(readError.message, 403);
+  if (readError) return Response.json({ result: blockedText(readError), notice: "" }, { status: 403 });
 
   // 시작한 대회면 모델을 부르지 않고 막는다(리뷰 지적 1). 서버 시각으로 미리 거르는 것이고,
   // 최종 판정은 지금처럼 qz_save_source, qz_save_question이 DB의 now()로 한다.
@@ -46,7 +47,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     .select("starts_at")
     .eq("id", id)
     .single();
-  if (contestError) return blocked(contestError.message, 400);
+  if (contestError) return Response.json({ result: blockedText(contestError), notice: "" }, { status: 400 });
   if (new Date(contest.starts_at).getTime() <= Date.now()) {
     return blocked("시작한 대회에는 초안을 만들 수 없습니다.", 400);
   }
@@ -56,7 +57,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   let sourceSaved = false;
   if (sourceText.trim() !== "" && sourceText !== source) {
     const { error: saveError } = await supabase.rpc("qz_save_source", { p_contest_id: id, p_text: sourceText });
-    if (saveError) return blocked(saveError.message, 400);
+    if (saveError) return Response.json({ result: blockedText(saveError), notice: "" }, { status: 400 });
     source = sourceText;
     sourceSaved = true;
   }
@@ -90,7 +91,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const notice = [savedNotice, count > 0 ? `만든 초안 ${count}개를 저장한 뒤 멈췄습니다.` : ""]
         .filter((s) => s !== "")
         .join(" ");
-      return Response.json({ result: `막힘: ${error.message}`, notice }, { status: 400 });
+      return Response.json({ result: blockedText(error), notice }, { status: 400 });
     }
     count += 1;
   }
