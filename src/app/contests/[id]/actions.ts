@@ -4,6 +4,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { blockedText } from "@/lib/db-error";
 import { createClient } from "@/lib/supabase/server";
 
 // result: data-testid="result"에 보일 글(「막힘」, 「실패」로 시작). notice: 성공 안내(표지 없음).
@@ -12,7 +13,7 @@ export type ActionResult = { result: string; notice: string };
 export async function saveSource(contestId: string, text: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("qz_save_source", { p_contest_id: contestId, p_text: text });
-  if (error) return { result: `막힘: ${error.message}`, notice: "" };
+  if (error) return { result: blockedText(error), notice: "" };
   refresh();
   return { result: "", notice: "자료를 저장했습니다." };
 }
@@ -36,13 +37,13 @@ export async function saveQuestion(input: QuestionInput): Promise<ActionResult> 
 
   if (input.sourceText.trim() !== "") {
     const { data: saved, error } = await supabase.rpc("qz_get_source", { p_contest_id: input.contestId });
-    if (error) return { result: `막힘: ${error.message}`, notice: "" };
+    if (error) return { result: blockedText(error), notice: "" };
     if (saved !== input.sourceText) {
       const { error: saveError } = await supabase.rpc("qz_save_source", {
         p_contest_id: input.contestId,
         p_text: input.sourceText,
       });
-      if (saveError) return { result: `막힘: ${saveError.message}`, notice: "" };
+      if (saveError) return { result: blockedText(saveError), notice: "" };
     }
   }
 
@@ -59,7 +60,7 @@ export async function saveQuestion(input: QuestionInput): Promise<ActionResult> 
     p_evidence_source: input.evidenceSource,
     p_origin: "manual",
   });
-  if (error) return { result: `막힘: ${error.message}`, notice: "" };
+  if (error) return { result: blockedText(error), notice: "" };
   refresh();
   return { result: "", notice: "초안으로 저장했습니다. 아래 초안 목록에서 승인해 주세요." };
 }
@@ -79,12 +80,12 @@ export async function startAttempt(contestId: string): Promise<string> {
     .eq("contest_id", contestId)
     .eq("player_id", user.id)
     .maybeSingle();
-  if (readError) return `막힘: ${readError.message}`;
+  if (readError) return blockedText(readError);
 
   // 제출한 응시가 있으면 함수를 불러 DB가 「이미 응시한 대회입니다.」로 거부하게 한다(R-18).
   if (!attempt || attempt.submitted_at !== null) {
     const { error } = await supabase.rpc("qz_start_attempt", { p_contest_id: contestId });
-    if (error) return `막힘: ${error.message}`;
+    if (error) return blockedText(error);
   }
   redirect(`/contests/${contestId}/attempt`);
 }
@@ -93,7 +94,7 @@ export async function startAttempt(contestId: string): Promise<string> {
 export async function approveQuestion(questionId: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("qz_approve_question", { p_question_id: questionId });
-  if (error) return { result: `막힘: ${error.message}`, notice: "" };
+  if (error) return { result: blockedText(error), notice: "" };
   refresh();
   return { result: "", notice: "승인했습니다." };
 }
