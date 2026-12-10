@@ -8,10 +8,13 @@
 --   정책: pg_policies
 --   함수: pg_get_functiondef, 실행 권한은 pg_proc.proacl(anon, authenticated, public만)
 --   트리거: pg_get_triggerdef
--- 내보낸 출력은 고치지 않고 옮겼다. 다만 출력에는 이 앱이 만든 권한 회수(revoke)가 따로 나오지 않으므로,
--- 지금 DB에 남은 권한과 같아지도록 revoke 문을 더해 적었다.
+-- 표와 제약, 정책, 함수, 트리거는 조회 결과를 그대로 옮겼다. DB에서 같은 조회로 만든 문자열과 md5가 같다
+--   (docs/test-results/2026-12-10-stage-7.md).
+-- RLS 켜기 문, 표 권한과 열 권한, 함수 실행 권한(revoke, grant), set search_path 문은 조회 목록을 보고
+--   클로드가 적었다(md5로 비교하지 않음). 권한은 지금 DB에 남은 권한과 같아지도록 revoke 뒤 grant로 적었다.
+--   절 제목 주석도 클로드가 더했다.
 -- 카탈로그 출력은 public 스키마 이름을 생략한 곳이 있다(외래 키, 트리거의 함수, 함수 인자 형식).
--- 그래서 이 파일은 search_path에 public이 있을 때 그대로 실행된다.
+-- 그래서 아래에서 search_path를 public으로 정한다.
 -- 같은 내용을 만든 마이그레이션은 supabase/migrations/의 파일 4개다.
 --
 -- 개수: 표 7, 정책 7, 함수 21, 트리거 5
